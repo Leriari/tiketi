@@ -178,6 +178,16 @@ def test_royalty_defaults_to_5_percent_and_cannot_go_above(owner, org):
     assert lower.status_code == 200 and lower.json()["resale_royalty_percent"] == 2.5
 
 
+def test_resale_after_sellout_is_off_by_default_and_saves(owner, org):
+    created = client.post(f"{API}/events/", json=_event_form(org["id"], title="Sell-out Rule"), headers=owner)
+    assert created.status_code == 201, created.text
+    url = f"{API}/organisations/{org['id']}/events/{created.json()['id']}"
+    assert client.get(url, headers=owner).json()["resale_after_sellout"] is False
+    edit = client.patch(f"{API}/events/{created.json()['id']}", json={"resale_after_sellout": True}, headers=owner)
+    assert edit.status_code == 200, edit.text
+    assert client.get(url, headers=owner).json()["resale_after_sellout"] is True
+
+
 def test_old_event_above_the_limit_is_brought_down_on_its_next_edit(owner, org):
     from app.models.models import EventTier
     from tests.test_api import TestingSessionLocal

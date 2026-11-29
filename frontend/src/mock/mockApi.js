@@ -167,6 +167,7 @@ function eventSummary(ev, { includeHidden = false } = {}) {
     resale_enabled: ev.resale.resaleEnabled,
     resale_window_open_days: ev.resale.windowOpenDays,
     resale_window_close_hours: ev.resale.windowCloseHours,
+    resale_after_sellout: Boolean(ev.resale.afterSellout),
     status: ev.status,
     contract_address: mockContractAddress(ev.id),
     gates: ev.gates || [],
@@ -728,6 +729,7 @@ export const mockApi = {
         resaleEnabled: payload.resale_enabled ?? true,
         windowOpenDays: Number(payload.resale_window_open_days) || 0,
         windowCloseHours: Number(payload.resale_window_close_hours) || 2,
+        afterSellout: Boolean(payload.resale_after_sellout),
       },
       created_at: new Date().toISOString(),
     };
@@ -766,6 +768,7 @@ export const mockApi = {
         resaleEnabled: payload.resale_enabled ?? ev.resale.resaleEnabled,
         windowOpenDays: payload.resale_window_open_days != null ? Number(payload.resale_window_open_days) : ev.resale.windowOpenDays,
         windowCloseHours: payload.resale_window_close_hours != null ? Number(payload.resale_window_close_hours) : ev.resale.windowCloseHours,
+        afterSellout: payload.resale_after_sellout ?? ev.resale.afterSellout ?? false,
       };
     }
     save();

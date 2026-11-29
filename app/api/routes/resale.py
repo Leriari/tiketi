@@ -26,7 +26,7 @@ from sqlalchemy.orm import Session, object_session
 
 from app.db.session import get_db
 from app.models.models import (
-    Ticket, TicketStatus, Transfer, TransferStatus, TransferType,
+    Ticket, TicketStatus, TierStatus, Transfer, TransferStatus, TransferType,
     Payment, PaymentStatus, WalletTransaction, WalletTransactionType,
     WalletTransactionStatus, User, AuditLog, EventStatus, Payout, PayoutStatus,
 )
@@ -121,7 +121,34 @@ def _buy_block_reason(transfer: Transfer) -> str | None:
         return "The organiser has turned off resale for this event"
     if event.resale_window_close_hours and now > event.event_date - timedelta(hours=event.resale_window_close_hours):
         return f"Resale closed {event.resale_window_close_hours} hour(s) before the event"
+    # Listed while sold out, then the organiser added stock: primary first again.
+    if transfer.ticket and _primary_still_selling(transfer.ticket):
+        return _sellout_reason(transfer.ticket)
     return None
+
+
+def _primary_still_selling(ticket: Ticket) -> bool:
+    """With the organiser's "resale after sell-out" rule on: is this ticket's
+    tier still on sale from the organiser? Sold out (no tickets left, or
+    marked sold out), closed, or past its sales end all count as over. A
+    hidden tier isn't on public sale, so it never holds resale back."""
+    event, tier = ticket.event, ticket.tier
+    if not event or not event.resale_after_sellout or tier is None:
+        return False
+    if event.status == EventStatus.SOLD_OUT:
+        return False
+    if tier.status != TierStatus.ACTIVE or tier.tickets_remaining <= 0:
+        return False
+    if (tier.visibility or "public") != "public":
+        return False
+    if tier.sales_end and datetime.utcnow() > tier.sales_end:
+        return False
+    return True
+
+
+def _sellout_reason(ticket: Ticket) -> str:
+    name = ticket.tier.tier_name if ticket.tier else "this category's"
+    return f"Resale opens once {name} tickets sell out from the organiser"
 
 
 # ── Organiser resale rules (Organiser Console → Event Management) ───────────
@@ -142,6 +169,8 @@ def _resale_rule_reason(ticket: Ticket) -> str | None:
     if event.resale_window_close_hours and event.event_date:
         if now > event.event_date - timedelta(hours=event.resale_window_close_hours):
             return f"Resale closed {event.resale_window_close_hours} hour(s) before the event"
+    if _primary_still_selling(ticket):
+        return _sellout_reason(ticket)
     return None
 
 

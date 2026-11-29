@@ -162,6 +162,8 @@ class EventDetailsIn(BaseModel):
     resale_enabled: Optional[bool] = None
     resale_window_open_days: Optional[int] = None
     resale_window_close_hours: Optional[int] = None
+    # Resale only once the ticket's tier has sold out on the primary market.
+    resale_after_sellout: Optional[bool] = None
     tiers: Optional[list[TierIn]] = None
     gates: Optional[list[GateIn]] = None
 

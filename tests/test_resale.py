@@ -531,3 +531,59 @@ def test_failed_mpesa_payment_releases_listing_back_to_active(seller_headers, bu
     res = client.get(f"/api/v1/resale/listings/{listing['id']}")
     assert res.status_code == 200
     assert res.json()["status"] == "active"
+
+
+# ── "Resale only after sell-out" (organiser rule) ───────────────────────────
+
+def _set_tier_capacity(event_id: str, capacity: int) -> None:
+    from app.models.models import EventTier
+    db = TestingSessionLocal()
+    try:
+        tier = db.query(EventTier).filter(EventTier.event_id == event_id).first()
+        tier.capacity = capacity
+        db.commit()
+    finally:
+        db.close()
+
+
+def test_after_sellout_blocks_listing_while_the_tier_is_still_on_sale(seller_headers):
+    event = _create_event(seller_headers, total_capacity=2, resale_after_sellout=True)
+    ticket_id = _purchase_and_mint(seller_headers, event["id"], "0711000001")
+
+    eligible = client.get("/api/v1/resale/eligible-tickets", headers=seller_headers).json()
+    row = next(t for t in eligible if t["ticket_id"] == ticket_id)
+    assert row["eligible"] is False
+    assert "sell out" in row["ineligible_reason"]
+
+    res = client.post("/api/v1/resale/listings", json={"ticket_id": ticket_id, "price_kes": 1000}, headers=seller_headers)
+    assert res.status_code == 400, res.text
+    assert "sell out" in res.json()["detail"]
+
+
+def test_after_sellout_allows_listing_once_the_tier_sells_out(seller_headers):
+    event = _create_event(seller_headers, total_capacity=1, resale_after_sellout=True)
+    ticket_id = _purchase_and_mint(seller_headers, event["id"], "0711000001")
+    listing = _list_ticket(seller_headers, ticket_id, 1000)
+    assert listing["status"] == "active"
+
+
+def test_after_sellout_holds_back_a_listing_when_stock_is_added(seller_headers, buyer_headers):
+    event = _create_event(seller_headers, total_capacity=1, resale_after_sellout=True)
+    ticket_id = _purchase_and_mint(seller_headers, event["id"], "0711000001")
+    listing = _list_ticket(seller_headers, ticket_id, 1000)
+
+    _set_tier_capacity(event["id"], 5)  # the organiser releases more tickets
+    browse = client.get(f"/api/v1/resale/listings?event_id={event['id']}").json()
+    assert all(l["id"] != listing["id"] for l in browse)
+    res = client.post(f"/api/v1/resale/listings/{listing['id']}/buy", json={"phone_number": "0711000002"}, headers=buyer_headers)
+    assert res.status_code >= 400 and "sell out" in res.text
+
+    _set_tier_capacity(event["id"], 1)  # sold out again: back on sale
+    browse = client.get(f"/api/v1/resale/listings?event_id={event['id']}").json()
+    assert any(l["id"] == listing["id"] for l in browse)
+
+
+def test_without_the_rule_resale_works_before_sellout(seller_headers):
+    event = _create_event(seller_headers, total_capacity=5)
+    ticket_id = _purchase_and_mint(seller_headers, event["id"], "0711000001")
+    assert _list_ticket(seller_headers, ticket_id, 1000)["status"] == "active"

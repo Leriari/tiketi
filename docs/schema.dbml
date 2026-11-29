@@ -210,6 +210,7 @@ Table events {
   resale_enabled boolean [not null, default: true]
   resale_window_open_days integer [not null, default: 0]
   resale_window_close_hours integer [not null, default: 2]
+  resale_after_sellout boolean [not null, default: false, note: 'resale only once the ticket tier sells out']
   review_state varchar(20)
   review_note text
   submitted_for_review_at timestamp

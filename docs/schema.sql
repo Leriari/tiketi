@@ -125,6 +125,7 @@ CREATE TABLE events (
 	resale_enabled BOOLEAN DEFAULT '1' NOT NULL, 
 	resale_window_open_days INTEGER DEFAULT '0' NOT NULL, 
 	resale_window_close_hours INTEGER DEFAULT '2' NOT NULL, 
+	resale_after_sellout BOOLEAN DEFAULT false NOT NULL, 
 	review_state VARCHAR(20), 
 	review_note TEXT, 
 	submitted_for_review_at TIMESTAMP WITHOUT TIME ZONE, 

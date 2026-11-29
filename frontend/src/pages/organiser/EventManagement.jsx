@@ -52,6 +52,7 @@ export default function EventManagement() {
   const [maxRoyaltyPct, setMaxRoyaltyPct] = useState(5);
   const [windowOpenDays, setWindowOpenDays] = useState(0);
   const [windowCloseHours, setWindowCloseHours] = useState(2);
+  const [afterSellout, setAfterSellout] = useState(false);
   const [tiers, setTiers] = useState([emptyTier()]);
   const [gates, setGates] = useState([{ key: crypto.randomUUID(), id: undefined, name: "Gate A" }]);
 
@@ -78,6 +79,7 @@ export default function EventManagement() {
       setRoyaltyPct(Math.min(ev.resale_royalty_percent, maxRoyalty));
       setWindowOpenDays(ev.resale_window_open_days);
       setWindowCloseHours(ev.resale_window_close_hours);
+      setAfterSellout(Boolean(ev.resale_after_sellout));
       setTiers(ev.tiers.map((t) => ({
         key: crypto.randomUUID(), ...t, price: String(t.price), capacity: String(t.capacity),
         salesStart: utcToLocalInput(t.salesStart, false), salesEnd: utcToLocalInput(t.salesEnd, false),
@@ -166,6 +168,7 @@ export default function EventManagement() {
       resale_enabled: resaleEnabled,
       resale_window_open_days: windowOpenDays,
       resale_window_close_hours: windowCloseHours,
+      resale_after_sellout: afterSellout,
       tiers: tiers.map((t) => ({
         ...t, price: Number(t.price), capacity: Number(t.capacity),
         salesStart: localInputToUtc(t.salesStart), salesEnd: localInputToUtc(t.salesEnd),
@@ -342,6 +345,14 @@ export default function EventManagement() {
                 </div>
                 <Input label="Resale opens (days after sale)" type="number" min={0} value={windowOpenDays} onChange={(e) => markDirty(setWindowOpenDays)(Number(e.target.value))} />
                 <Input label="Resale closes (hours before event)" type="number" min={0} value={windowCloseHours} onChange={(e) => markDirty(setWindowCloseHours)(Number(e.target.value))} />
+                <div className="sm:col-span-2">
+                  <Toggle
+                    checked={afterSellout}
+                    onChange={markDirty(setAfterSellout)}
+                    label="Only after a category sells out"
+                    hint="Tickets in a category can be resold only once that category has sold out from you (or its sales have ended). Until then, buyers can only buy from you."
+                  />
+                </div>
                 <p className="sm:col-span-2 text-caption text-ink-tertiary">Each ticket's minimum and maximum resale price are written to the smart contract when it's bought, and can't be changed for that ticket afterwards. A change here applies to tickets bought from then on.</p>
               </div>
             )}

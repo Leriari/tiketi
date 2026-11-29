@@ -141,6 +141,8 @@ def apply_event_details(db: Session, event: Event, body: EventDetailsIn, *, crea
         if body.resale_window_close_hours < 0:
             _bad("Resale can't close a negative number of hours before the event.")
         event.resale_window_close_hours = body.resale_window_close_hours
+    if body.resale_after_sellout is not None:
+        event.resale_after_sellout = body.resale_after_sellout
 
     if not (event.title or "").strip():
         _bad("Add a title before saving.")
@@ -355,6 +357,7 @@ def event_out(event: Event, organisation: Organizer | None = None) -> dict:
         "review_note": event.review_note,
         "resale_window_open_days": event.resale_window_open_days or 0,
         "resale_window_close_hours": event.resale_window_close_hours if event.resale_window_close_hours is not None else 2,
+        "resale_after_sellout": bool(event.resale_after_sellout),
         "status": status,
         "contract_address": settings.NFT_CONTRACT_ADDRESS or None,
         "gates": event.gates or [],

@@ -306,6 +306,9 @@ class Event(Base):
     resale_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
     resale_window_open_days: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     resale_window_close_hours: Mapped[int] = mapped_column(Integer, default=2, server_default="2")
+    # True: a ticket can only be resold once its tier has sold out on the
+    # primary market (app/api/routes/resale.py _primary_still_selling).
+    resale_after_sellout: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())
     # Event Approvals (app/services/organiser_service.py): null when no
     # review was needed, else pending | approved | rejected. A pending or
     # rejected event stays DRAFT; review_note is the admin's reason.
