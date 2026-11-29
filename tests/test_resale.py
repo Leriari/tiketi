@@ -559,10 +559,15 @@ def test_after_sellout_blocks_listing_while_the_tier_is_still_on_sale(seller_hea
     assert res.status_code == 400, res.text
     assert "sell out" in res.json()["detail"]
 
+    # The ticket page says why "Sell this ticket" is greyed out.
+    detail = client.get(f"/api/v1/tickets/{ticket_id}/detail", headers=seller_headers).json()
+    assert "sell out" in detail["resale_blocked_reason"]
+
 
 def test_after_sellout_allows_listing_once_the_tier_sells_out(seller_headers):
     event = _create_event(seller_headers, total_capacity=1, resale_after_sellout=True)
     ticket_id = _purchase_and_mint(seller_headers, event["id"], "0711000001")
+    assert client.get(f"/api/v1/tickets/{ticket_id}/detail", headers=seller_headers).json()["resale_blocked_reason"] is None
     listing = _list_ticket(seller_headers, ticket_id, 1000)
     assert listing["status"] == "active"
 

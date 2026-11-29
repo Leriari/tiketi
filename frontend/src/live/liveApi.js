@@ -227,13 +227,11 @@ export const liveApi = {
   getTicketDetail: (ticketId) => request(`/tickets/${ticketId}/detail`),
   // Reads the ticket back from the contract and checks it against ChainTix's records.
   verifyTicketOnchain: (ticketId) => request(`/tickets/${ticketId}/onchain`),
-  transferTicket: (ticketId, { recipient }) =>
-    request(`/tickets/${ticketId}/transfer`, { method: "POST", body: { recipient } }),
   resendReceipt: (ticketId) => request(`/tickets/${ticketId}/receipt`, { method: "POST" }),
   claimTicketToWallet: notImplemented("claimTicketToWallet"),
 
   // Seller Portal (spec.md §4) — wired to the real resale backend
-  // (Work Order 02). getOrganiserDashboard/getTicketDetail/transferTicket/
+  // (Work Order 02). getOrganiserDashboard/getTicketDetail/
   // claimTicketToWallet above stay stubs — out of this work order's scope.
   getEligibleTickets: () => request("/resale/eligible-tickets"),
   sellTicket: (ticketId, { price }) =>

@@ -90,29 +90,13 @@ def test_ticket_detail_has_status_payment_and_chain_links():
     assert client.get(f"{API}/tickets/{ticket_id}/onchain", headers=owner).status_code == 409  # not minted yet
 
 
-def test_giving_a_ticket_to_a_friend():
+def test_tickets_cannot_be_given_away():
+    """Gifting was removed: a ticket changes hands only through resale."""
     owner, _, event, _, ticket_id = _event_and_ticket("0788700005", "Gift Gig")
-    db = TestingSessionLocal()
-    old_qr = build_qr_payload(ticket_id, db.get(Ticket, ticket_id).totp_secret)
-    db.close()
-
-    nobody = client.post(f"{API}/tickets/{ticket_id}/transfer", json={"recipient": "0788700999"}, headers=owner)
-    assert nobody.status_code == 404 and "sign up" in nobody.json()["detail"]
-    assert client.post(f"{API}/tickets/{ticket_id}/transfer", json={"recipient": "0788700005"}, headers=owner).status_code == 400
-
-    friend = _login("0788700006")
-    client.patch(f"{API}/me/profile", json={"display_name": "Wanjiru Kamau", "email": "wanjiru@example.com"}, headers=friend)
-    res = client.post(f"{API}/tickets/{ticket_id}/transfer", json={"recipient": "WANJIRU@example.com"}, headers=owner)
-    assert res.status_code == 200 and res.json()["recipient_name"] == "Wanjiru Kamau"
-
-    assert client.get(f"{API}/tickets/{ticket_id}/detail", headers=owner).status_code == 404
-    assert client.get(f"{API}/tickets/{ticket_id}/detail", headers=friend).json()["status"] == "active"
-    new_qr = client.get(f"{API}/tickets/{ticket_id}/seed", headers=friend).json()["qr_payload"]
-    assert new_qr != old_qr  # the giver's QR stopped working
-
-    gave = [i["kind"] for i in client.get(f"{API}/me/activity", headers=owner).json()["items"]]
-    got = [i["kind"] for i in client.get(f"{API}/me/activity", headers=friend).json()["items"]]
-    assert "gift_sent" in gave and "gift_received" in got
+    _login("0788700006")
+    res = client.post(f"{API}/tickets/{ticket_id}/transfer", json={"recipient": "0788700006"}, headers=owner)
+    assert res.status_code in (404, 405)
+    assert client.get(f"{API}/tickets/{ticket_id}/detail", headers=owner).json()["status"] == "active"
 
 
 def test_used_ticket_explains_itself():
@@ -125,7 +109,6 @@ def test_used_ticket_explains_itself():
     assert d["status"] == "used" and d["admitted_at"]
     seed = client.get(f"{API}/tickets/{ticket_id}/seed", headers=owner)
     assert seed.status_code == 400 and "already been used" in seed.json()["detail"]
-    assert client.post(f"{API}/tickets/{ticket_id}/transfer", json={"recipient": "0788700001"}, headers=owner).status_code == 400
 
 
 def test_onchain_check_reads_the_real_contract():

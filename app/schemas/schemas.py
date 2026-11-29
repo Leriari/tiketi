@@ -780,16 +780,3 @@ class FeatureFlagRollout(BaseModel):
 
 class ConsoleScanRequest(BaseModel):
     qr_payload: str = Field(min_length=1, max_length=200)
-
-
-class TicketTransferRequest(BaseModel):
-    """The recipient's ChainTix phone number or email address."""
-    recipient: str = Field(min_length=3, max_length=255)
-
-    @field_validator("recipient")
-    @classmethod
-    def phone_or_email(cls, v):
-        v = v.strip()
-        if "@" in v:
-            return v.lower()
-        return normalize_kenyan_phone(v)

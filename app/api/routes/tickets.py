@@ -9,14 +9,13 @@ from typing import List
 
 from app.db.session import get_db
 from app.models.models import (
-    Attendance, AttendanceStatus, AuditLog, Barcode, BarcodeStatus, GateScanner, Payment, PaymentStatus, Ticket,
+    Attendance, AttendanceStatus, GateScanner, Payment, PaymentStatus, Ticket,
     TicketStatus, Transfer, TransferStatus, User,
 )
-from app.schemas.schemas import TicketOut, TicketSeedResponse, TicketTransferRequest
+from app.schemas.schemas import TicketOut, TicketSeedResponse
 from app.services.totp_service import (
-    generate_qr_image_bytes, generate_totp_secret, seconds_until_next_rotation, build_qr_payload,
+    generate_qr_image_bytes, seconds_until_next_rotation, build_qr_payload,
 )
-from app.core.crypto import encrypt_secret
 from app.core.dependencies import get_current_user
 from app.core.config import get_settings
 
@@ -96,6 +95,11 @@ def get_ticket_detail(
     payment = _payment_for(db, ticket, current_user)
     from app.services.web3_service import ticket_contract_address
     contract = ticket_contract_address(ticket) if ticket.nft_token_id else settings.NFT_CONTRACT_ADDRESS
+    # Why this ticket can't be put up for resale right now (the organiser's
+    # rules: resale off, not open yet, waiting for the category to sell
+    # out, closed before the event), so the ticket page can say so.
+    from app.api.routes.resale import _resale_rule_reason
+    resale_blocked_reason = _resale_rule_reason(ticket) if ticket.status == TicketStatus.ACTIVE else None
     return {
         "ticket_id": ticket.id,
         "status": ticket.status.value,
@@ -145,6 +149,7 @@ def get_ticket_detail(
         # ChainTix's custodial wallet.
         "self_custodied": False,
         "wallet_address": None,
+        "resale_blocked_reason": resale_blocked_reason,
     }
 
 
@@ -234,63 +239,6 @@ def verify_ticket_onchain(
         "checks": checks,
         "all_passed": all(c["pass"] or c.get("pending") for c in checks),
     }
-
-
-@router.post("/{ticket_id}/transfer")
-def transfer_ticket(
-    ticket_id: str,
-    body: TicketTransferRequest,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    """
-    Give a ticket to another ChainTix account (by phone or email). Free, so
-    it's an ownership change rather than a sale: the old QR stops working
-    immediately and the recipient gets a fresh credential. The NFT stays in
-    the custodial wallet; ownership is ChainTix's off-chain record, as for
-    every custodial ticket.
-    """
-    ticket = _own_ticket(db, ticket_id, current_user)
-    if ticket.status == TicketStatus.RESALE:
-        raise HTTPException(status_code=400, detail="This ticket is listed for resale. Take it off sale first.")
-    if ticket.status != TicketStatus.ACTIVE:
-        raise HTTPException(status_code=400, detail="Only an unused, active ticket can be transferred.")
-    event = ticket.event
-    if event and event.event_date <= datetime.utcnow():
-        raise HTTPException(status_code=400, detail="This event has started, so its tickets can't be transferred.")
-
-    target = body.recipient
-    query = db.query(User).filter(User.is_active.is_(True))
-    recipient = (query.filter(User.email == target).first() if "@" in target
-                 else query.filter(User.phone_number == target).first())
-    if not recipient:
-        raise HTTPException(
-            status_code=404,
-            detail="No ChainTix account uses that number or email. Ask your friend to sign up first, then try again.",
-        )
-    if recipient.id == current_user.id:
-        raise HTTPException(status_code=400, detail="That's your own account.")
-
-    for barcode in ticket.barcodes:
-        if barcode.status == BarcodeStatus.ACTIVE:
-            barcode.status = BarcodeStatus.REVOKED
-    db.add(Barcode(
-        ticket_id=ticket.id, event_id=ticket.event_id, owner_id=recipient.id,
-        token=encrypt_secret(generate_totp_secret()),
-        token_version=max((b.token_version for b in ticket.barcodes), default=0) + 1,
-        status=BarcodeStatus.ACTIVE,
-    ))
-    ticket.owner_id = recipient.id
-    log = AuditLog(actor_id=current_user.id, action_type="ticket_transferred", target_id=ticket.id,
-                   target_type="ticket", details=f"to={recipient.id}")
-    db.add(log)
-    db.commit()
-
-    if settings.EMAIL_CONFIGURED and recipient.email:
-        from app.worker import send_transfer_notice
-        send_transfer_notice.delay(log.id)
-    name = recipient.display_name or ("0" + recipient.phone_number[3:] if recipient.phone_number.startswith("254") else recipient.phone_number)
-    return {"success": True, "recipient_name": name}
 
 
 @router.post("/{ticket_id}/receipt")

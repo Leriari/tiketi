@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { WifiOff, Sun, Repeat, UserPlus, CheckCircle2, Tag, Mail, Receipt } from "lucide-react";
+import { WifiOff, Sun, Repeat, CheckCircle2, Tag, Mail, Receipt, Clock } from "lucide-react";
 import { api, ApiError, usingMockBackend } from "../../api";
 import { computeTotp } from "../../scanner/totp";
 import { saveTicket, savedTicket, forgetTicket, forgetTicketSecret } from "../../lib/offlineTickets";
 import { useToast } from "../../components/ui/Toast";
 import { useAuth } from "../../context/AuthContext";
 import {
-  QRDisplay, CountdownRing, Badge, Button, Drawer, Input, Skeleton, ErrorState, MoneyText,
+  QRDisplay, CountdownRing, Badge, Button, Skeleton, ErrorState, MoneyText,
 } from "../../components/ui";
 import { formatEventDate } from "../../format";
 import EventCover from "../../components/EventCover";
@@ -261,10 +261,21 @@ export default function TicketCredential() {
       {active && !offline && (
         <div className="flex flex-col gap-2">
           <AddToCalendar event={detail} ticketId={detail.ticket_id} className="w-full" />
-          <Button variant="secondary" iconLeft={<Repeat size={15} />} onClick={() => navigate(`/seller/sell?ticket=${detail.ticket_id}`)}>
+          <Button
+            variant="secondary"
+            iconLeft={<Repeat size={15} />}
+            disabled={Boolean(detail.resale_blocked_reason)}
+            aria-describedby={detail.resale_blocked_reason ? "resale-blocked" : undefined}
+            onClick={() => navigate(`/seller/sell?ticket=${detail.ticket_id}`)}
+          >
             Sell this ticket
           </Button>
-          <TransferAction ticketId={detail.ticket_id} eventTitle={detail.event_title} onTransferred={() => navigate("/tickets", { replace: true })} />
+          {detail.resale_blocked_reason && (
+            <p id="resale-blocked" className="flex items-start gap-2 rounded-md bg-surface-inset px-3 py-2.5 text-body-sm text-ink-secondary">
+              <Clock size={15} className="mt-0.5 flex-none text-ink-tertiary" aria-hidden="true" />
+              <span>{detail.resale_blocked_reason}.</span>
+            </p>
+          )}
         </div>
       )}
     </div>
@@ -339,56 +350,5 @@ function PaymentCard({ ticketId, payment, receiptEmail }) {
         </button>
       )}
     </section>
-  );
-}
-
-function TransferAction({ ticketId, eventTitle, onTransferred }) {
-  const toast = useToast();
-  const [open, setOpen] = useState(false);
-  const [recipient, setRecipient] = useState("");
-  const [confirm, setConfirm] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
-
-  async function submit(e) {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await api.transferTicket(ticketId, { recipient: recipient.trim() });
-      toast.push(`Your ${eventTitle} ticket is now ${res.recipient_name}'s.`, { tone: "success" });
-      setOpen(false);
-      onTransferred?.();
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Couldn't transfer this ticket.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <>
-      <Button variant="secondary" iconLeft={<UserPlus size={15} />} onClick={() => setOpen(true)}>
-        Give to a friend
-      </Button>
-      <Drawer open={open} onClose={() => setOpen(false)} side="bottom" title="Give this ticket to a friend">
-        <form onSubmit={submit} className="flex flex-col gap-4">
-          <Input
-            label="Their phone number or email"
-            placeholder="0712 345 678 or name@example.com"
-            hint="They need a ChainTix account. If they don't have one yet, ask them to sign up first."
-            value={recipient}
-            onChange={(e) => setRecipient(e.target.value)}
-            required
-          />
-          <label className="flex items-start gap-2 text-body-sm text-ink-secondary">
-            <input type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} className="mt-1" />
-            <span>I understand this is free and permanent: the ticket moves to their account, and my QR code stops working straight away.</span>
-          </label>
-          {error && <div role="alert" className="text-body-sm text-danger">{error}</div>}
-          <Button type="submit" loading={busy} disabled={!recipient.trim() || !confirm}>Give ticket</Button>
-        </form>
-      </Drawer>
-    </>
   );
 }

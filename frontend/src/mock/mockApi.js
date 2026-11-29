@@ -1092,24 +1092,6 @@ export const mockApi = {
     throw new ApiError("Email isn't set up in the mock backend.", 503);
   },
 
-  transferTicket: async (ticketId, { recipient }) => {
-    const userId = requireUser();
-    await delay(500);
-    const ticket = db.tickets.find((t) => t.id === ticketId && t.owner_id === userId);
-    if (!ticket) throw new ApiError("Ticket not found", 404);
-    if (ticket.status !== "active") throw new ApiError("Only active tickets can be transferred", 400);
-
-    let recipientUser = Object.values(db.users).find((u) => u.phone_number === recipient);
-    if (!recipientUser) {
-      recipientUser = { id: uuid(), phone_number: recipient };
-      db.users[recipient] = recipientUser;
-    }
-    ticket.owner_id = recipientUser.id;
-    ticket.transfer = { type: "gift", to: recipient, at: new Date().toISOString() };
-    save();
-    return { success: true, message: `Ticket transferred to ${recipient}.` };
-  },
-
   // ── Seller Portal (spec.md §4) — all mock-only, Phase 6 territory ──────────
 
   /** Step 1 of the Sell wizard: every ticket the seller holds, with why it can/can't be listed. */
