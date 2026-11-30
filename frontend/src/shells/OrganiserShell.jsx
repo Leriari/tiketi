@@ -67,13 +67,13 @@ function OrganisationLabel() {
     return `Organiser Console · ${activeOrganisation.businessName} (${role})`;
   }
   return (
-    <span className="inline-flex items-center gap-2">
+    <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 max-w-full">
       Organiser Console ·
       <select
         aria-label="Organisation"
         value={activeOrganisation.id}
         onChange={(e) => switchOrganisation(e.target.value)}
-        className="bg-transparent text-ink-primary font-semibold rounded-sm border border-line px-1.5 py-0.5"
+        className="max-w-full min-w-0 bg-transparent text-ink-primary font-semibold rounded-sm border border-line px-1.5 py-0.5"
       >
         {roles.organisations.map((o) => (
           <option key={o.id} value={o.id}>{o.businessName} ({o.role === "owner" ? "Owner" : "Staff"})</option>
@@ -94,6 +94,7 @@ export default function OrganiserShell() {
         roleLabel={<OrganisationLabel />}
         profilePath="/organiser/profile"
         surface="organiser"
+        roleOnMobile
       />
     </ThemeProvider>
   );

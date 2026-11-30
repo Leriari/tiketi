@@ -106,7 +106,8 @@ function useSwitchItems(surface) {
 }
 
 /** surface: "seller" | "organiser" | "admin" — which one this shell is. */
-export default function SidebarShell({ navGroups, footerCard, roleLabel, profilePath = "/", surface }) {
+/** roleOnMobile: also show roleLabel below 900px, where the header has no room for it (the organiser's organisation switcher). */
+export default function SidebarShell({ navGroups, footerCard, roleLabel, profilePath = "/", surface, roleOnMobile = false }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -172,6 +173,12 @@ export default function SidebarShell({ navGroups, footerCard, roleLabel, profile
             />
           </div>
         </header>
+
+        {roleOnMobile && (
+          <div className="sidebar:hidden border-b border-line-subtle bg-surface px-4 py-2 text-body-sm text-ink-tertiary">
+            {roleLabel}
+          </div>
+        )}
 
         <AnnouncementBanner />
 
